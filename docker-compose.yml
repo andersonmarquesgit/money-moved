@@ -1,0 +1,44 @@
+version: "3.8"
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    command: ["redis-server", "--appendonly", "yes"]
+
+  rate-service:
+    build:
+      context: .
+      dockerfile: ./cmd/rate-service/Dockerfile
+    environment:
+      - PORT=8082
+    ports: ["8082:8082"]
+
+  transfer-simulator:
+    build:
+      context: .
+      dockerfile: ./cmd/transfer-simulator/Dockerfile
+    environment:
+      - REDIS_ADDR=redis:6379
+    depends_on: [redis]
+    ports: ["8081:8081"]
+
+  money-moved-service:
+    build:
+      context: .
+      dockerfile: ./cmd/money-moved-service/Dockerfile
+    environment:
+      - REDIS_ADDR=redis:6379
+      - RATE_URL=http://rate-service:8082
+      - BASE_CURRENCY=EUR
+    depends_on: [redis, rate-service]
+
+  api-service:
+    build:
+      context: .
+      dockerfile: ./cmd/api-service/Dockerfile
+    environment:
+      - REDIS_ADDR=redis:6379
+      - RATE_URL=http://rate-service:8082
+      - BASE_CURRENCY=EUR
+    depends_on: [redis, rate-service]
+    ports: ["8080:8080"]
